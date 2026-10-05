@@ -4,7 +4,7 @@
  *
  * Copies the User Layer (the paths in USER_PATHS, update-system.mjs: CV,
  * profile, portals, tracker and everything under data/, reports/, output/,
- * jds/ ..., plus config/benchmarks.yml) from the data root to a destination
+ * jds/ ..., plus benchmark overrides and resume variants) from the data root to a destination
  * folder. Nothing is ever deleted at the destination, so a file you removed
  * locally stays in the backup. data/Connections.csv, data/contacts.tsv, data/reply-candidates.json, data/references.md and
  * output/contacts.vcf (the default vCard export)
@@ -125,9 +125,8 @@ export const CLAUDE_MEMORY_FOLDER = 'claude-memory';
 // caller opts in with --include-contacts.
 const CONTACT_FILES = ['data/Connections.csv', 'data/contacts.tsv', 'data/reply-candidates.json', 'data/references.md', 'output/contacts.vcf'];
 
-// A User Layer file that DATA_CONTRACT.md lists and USER_PATHS does not: your
-// benchmark overrides, the reference ranges funnel-velocity.mjs reports your
-// funnel against. The other paths that list leaves out stay out, because a copy
+// DATA_CONTRACT.md also lists benchmark overrides and resume variants.
+// The other paths USER_PATHS leaves out stay out, because a copy
 // restored later can act on newer data or bring back a rule you removed (the
 // destination never deletes):
 // - config/cv-facts.json: the CV fact checks apply whatever it allows, so an
@@ -137,13 +136,13 @@ const CONTACT_FILES = ['data/Connections.csv', 'data/contacts.tsv', 'data/reply-
 // - config/system-overlay.txt: it steers what update-system.mjs merges.
 // - the tracker and status log in the original root layout: two files written
 //   apart, so a copy can hold one without the other's latest change.
-const MORE_USER_FILES = ['config/benchmarks.yml'];
+const MORE_USER_FILES = ['config/benchmarks.yml', 'config/resume-variants.json'];
 
 /**
  * User Layer paths (relative to the data root, no trailing slash) a backup
  * covers. USER_PATHS is the updater's own list of what is yours, exported so
  * tools derive the same boundary; a fork's `config/local-paths.txt`
- * declarations come with it. MORE_USER_FILES adds a file that list leaves out,
+ * declarations come with it. MORE_USER_FILES adds files that list leaves out,
  * and the declaration file itself is added so a restore brings the declarations
  * back. A declaration file that cannot be parsed falls
  * back to the built-in list and is reported in `failed`, so the run exits non-zero.

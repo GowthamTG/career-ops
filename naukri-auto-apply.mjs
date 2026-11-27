@@ -70,7 +70,7 @@
  * is appended to data/naukri-applied.tsv for audit and later tracker sync.
  */
 
-import { chromium } from 'playwright';
+import { chromium } from './lib/hardened-chromium.mjs';
 import { readFileSync, existsSync, mkdirSync, appendFileSync, readlinkSync, unlinkSync } from 'fs';
 import { loadYaml as parseYaml } from './lib/yaml-document.mjs';
 import { join } from 'path';

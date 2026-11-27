@@ -23,7 +23,7 @@ const HARD_CAP = 40;
 /** @param {string} s */
 function clean(s) {
   return s
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<[^>]*(>?)/g, (tag, close) => (close ? ' ' : tag))
     .replace(/&amp;/g, '&')
     .replace(/&#0?39;|&apos;/g, "'")
     .replace(/&quot;/g, '"')

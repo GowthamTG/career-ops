@@ -128,7 +128,7 @@ function build(id, { quick = false } = {}) {
       return `<ul class="project-bullets">${li}</ul>`;
     })
     .replace('</style>', '  .project-bullets { padding-left: 18px; margin-top: 4px; }\n  .project-bullets li { font-size: 10.5px; line-height: 1.6; color: #333; margin-bottom: 3px; }\n  .project-bullets li strong { font-weight: 600; }\n  </style>')
-    .replace(/<title>[^<]*<\/title>/, '<title>Gowtham T G Resume</title>'));
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${profile().name} Resume</title>`));
   // contact row on one line: tighter gaps and no wrapping so "Bangalore, India" does not drop to a second line
   writeFileSync(htmlPath, readFileSync(htmlPath, 'utf-8').replace('</style>', '  .contact-row { flex-wrap: nowrap; gap: 4px 7px; font-size: 9.6px; white-space: nowrap; }\n  </style>'));
   // empty consent block: drop the div and its `:empty { display:none }` rule (nothing is hidden, but verify-ats reads display:none as keyword stuffing)
@@ -170,7 +170,7 @@ function build(id, { quick = false } = {}) {
   } catch { /* leave placeholders */ }
 
   // upload copies: same PDF under a neutral file name in a per-variant folder, so an ATS shows
-  // "Gowtham TG Resume.pdf" and not the variant label
+  // "<pdf_prefix>.pdf" and not the variant label
   const upDir = join(OUT, 'upload', id);
   mkdirSync(upDir, { recursive: true });
   copyFileSync(pdfPath, join(upDir, `${cfg.default_alias || 'Resume'}.pdf`));

@@ -35,6 +35,8 @@ const initialKit = {
 process.env.CAREER_OPS_ROOT = root;
 process.env.CAREER_OPS_CODE_ROOT = repoRoot;
 delete process.env.CAREER_OPS_TRACKER;
+// Without this, report numbering reads the checkout's own batch/batch-state.tsv.
+process.env.CAREER_OPS_BATCH_STATE = join(root, "batch", "batch-state.tsv");
 const {
   GET,
   PATCH,

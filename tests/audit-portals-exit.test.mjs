@@ -47,8 +47,12 @@ ${preloadBody}`);
     delete env.CAREER_OPS_PORTALS;
     // With trusted proxy egress, the request would go through undici, past the stub.
     delete env.CAREER_OPS_TRUST_PROXY_EGRESS;
-    return spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, join(ROOT, 'audit-portals.mjs'),
+    const result = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, join(ROOT, 'audit-portals.mjs'),
       '--file', portals, ...argsFor(dir)], { cwd: ROOT, encoding: 'utf8', timeout: 20000, env });
+    // A checkout with its own plugins.local gets the same kind of warning (#7286),
+    // and no file in the data folder silences it, so drop that one line.
+    result.stderr = result.stderr.replace(/^⚠️  plugins\.local is in the code folder.*\n/m, '');
+    return result;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 

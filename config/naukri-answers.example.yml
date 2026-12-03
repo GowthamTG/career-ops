@@ -15,10 +15,10 @@
 # Total years of professional experience. Used when a chatbot question asks
 # for "years of experience" but names no specific skill/topic (e.g. a bare
 # "How many years of experience do you have?").
-total_experience_years: 4
+total_experience_years: 0
 
 # Current employer, used for "current company/organisation?" questions.
-current_company: "Lyric"
+current_company: null
 
 # Skill/topic -> years of genuine hands-on experience. Keys are matched as
 # case-insensitive substrings against the chatbot's question text (the
@@ -26,35 +26,35 @@ current_company: "Lyric"
 # "node"). A skill the chatbot asks about that is NOT listed here is
 # answered as 0 years (see unknown_skill_default) — never invented.
 skill_years:
-  react: 4
-  react.js: 4
-  reactjs: 4
-  javascript: 4
-  typescript: 4
-  next.js: 3
-  nextjs: 3
-  angular: 1
-  node: 3
-  node.js: 3
-  nodejs: 3
-  python: 2
-  go: 1
-  golang: 1
-  sql: 3
-  fullstack: 3
-  full-stack: 3
-  full stack: 3
-  frontend: 4
-  front-end: 4
-  front end: 4
-  backend: 3
-  back-end: 3
-  back end: 3
-  rest api: 4
-  aws: 2
-  gcp: 1
-  docker: 1
-  git: 4
+  react: 0
+  react.js: 0
+  reactjs: 0
+  javascript: 0
+  typescript: 0
+  next.js: 0
+  nextjs: 0
+  angular: 0
+  node: 0
+  node.js: 0
+  nodejs: 0
+  python: 0
+  go: 0
+  golang: 0
+  sql: 0
+  fullstack: 0
+  full-stack: 0
+  full stack: 0
+  frontend: 0
+  front-end: 0
+  front end: 0
+  backend: 0
+  back-end: 0
+  back end: 0
+  rest api: 0
+  aws: 0
+  gcp: 0
+  docker: 0
+  git: 0
   java: 0
   vue: 0
   vue.js: 0
@@ -92,7 +92,7 @@ filters:
   # Skip a job only when the card's salary is DISCLOSED and its top end is
   # below this. Most Naukri listings say "Not Disclosed" — those are NOT
   # skipped by this rule, only ones that positively show a range below it.
-  min_compensation_lpa: 30
+  min_compensation_lpa: null
 
   # Company "industry" tag (shown on every card) that marks it as a
   # services/staffing/consulting shop rather than a product company —

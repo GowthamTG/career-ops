@@ -47,6 +47,9 @@ import { workplaceField } from './_workplace-type.mjs';
 // and cut at `max_pages` only if the window holds more jobs than that. An entry without it reads the whole board, as
 // before.
 //
+// `consider_locations: [India]` is the board's own location filter, sent as
+// `query.locations`.
+//
 // `salary` is read from the job's `salary` object when its period is a year.
 //
 // All requests are retried on a transient failure, through the shared helpers
@@ -400,7 +403,12 @@ export default {
           body: JSON.stringify({
             meta: sequence ? { size, sequence } : { size },
             board: { id: board.id, isParent: board.isParent },
-            query: postedSince ? { promoteFeatured: true, postedSince } : { promoteFeatured: true },
+            query: {
+              promoteFeatured: true,
+              ...(postedSince ? { postedSince } : {}),
+              ...(Array.isArray(entry.consider_locations) && entry.consider_locations.length
+                ? { locations: entry.consider_locations.map(String) } : {}),
+            },
           }),
         }, retryPolicy(ctx));
       } catch (err) {

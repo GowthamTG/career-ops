@@ -2563,6 +2563,10 @@ search_queries:
 #     includeRemote: false   # optional; also runs a separate isRemote=true pass, merged in. Default: false
 #   enabled: true
 #
+# - name: enter                          # Bengaluru recruiter; client companies are not named
+#   provider: enter
+#   enabled: true
+#
 # - name: a16z speedrun talent network    # a16z speedrun + wider a16z portfolio (~200 startups)
 #   provider: a16z-speedrun-talent
 #   max_pages: 6          # optional page cap (50 jobs/page, default 6)

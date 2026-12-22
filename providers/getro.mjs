@@ -24,6 +24,9 @@
 // the search API needs (a bare request without one has been observed
 // returning 406).
 //
+// `getro_locations: [India]` asks the board for postings in those places only,
+// so a board too big to walk whole can be read completely for one country.
+//
 //   - name: b2venture (portfolio)
 //     provider: getro
 //     careers_url: https://jobs.b2venture.vc/jobs
@@ -271,7 +274,14 @@ export default {
             accept: 'application/json',
             referer: `${careersUrl.origin}/`,
           },
-          body: JSON.stringify({ hitsPerPage: HITS_PER_PAGE, page, filters: { page }, query: '' }),
+          body: JSON.stringify({
+            hitsPerPage: HITS_PER_PAGE,
+            page,
+            filters: Array.isArray(entry.getro_locations) && entry.getro_locations.length
+              ? { page, searchable_locations: entry.getro_locations.map(String) }
+              : { page },
+            query: '',
+          }),
         });
       } catch (err) {
         // `err` is not guaranteed to be an Error — a promise may reject with

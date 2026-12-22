@@ -45,6 +45,10 @@ const RSS_SOURCES = {
   // Tech trade press that regularly carries funding announcements: a 1-month
   // dry run read 30 items, 8 funding-like, and produced 4 candidates.
   siliconangle: ['https://siliconangle.com/feed/'],
+  // Opt-in India sources, checked 2026-12-11.
+  inc42: ['https://inc42.com/buzz/feed/'],
+  entrackr: ['https://entrackr.com/rss'],
+  yourstory: ['https://yourstory.com/feed'],
 };
 
 const SOURCE_HOSTS = {
@@ -52,6 +56,9 @@ const SOURCE_HOSTS = {
   prnewswire: ['prnewswire.com'],
   guardian: ['theguardian.com'],
   siliconangle: ['siliconangle.com'],
+  inc42: ['inc42.com'],
+  entrackr: ['entrackr.com'],
+  yourstory: ['yourstory.com'],
   hacker_news: ['hn.algolia.com', 'news.ycombinator.com'],
 };
 
@@ -60,6 +67,9 @@ const SOURCE_RANK = {
   prnewswire: 65,
   guardian: 50,
   siliconangle: 45,
+  inc42: 60,
+  entrackr: 60,
+  yourstory: 55,
   hacker_news: 35,
   web: 5,
 };
@@ -103,7 +113,7 @@ Options:
   --months <n>            Recent-funding window. Default: 3.
   --sort <date|score>     Candidate ordering. Default: date.
   --sources <csv>         Sources. Default: techcrunch,prnewswire,guardian,hn.
-                          Also available: siliconangle.
+                          Also available: siliconangle, inc42, entrackr, yourstory.
   --dry-run               Print only; do not write report/JSON files.
   --json                  Print machine-readable JSON.
   --self-test             Run offline self-test.
@@ -155,7 +165,7 @@ function parseSources(value) {
     .map((s) => normalizeSourceName(s.trim()))
     .filter(Boolean);
   const unique = [...new Set(out)];
-  const allowed = new Set(['techcrunch', 'prnewswire', 'guardian', 'siliconangle', 'hn']);
+  const allowed = new Set([...Object.keys(RSS_SOURCES), 'hn']);
   for (const source of unique) {
     if (!allowed.has(source)) throw new Error(`unknown source in --sources: ${source}`);
   }
@@ -394,13 +404,13 @@ export function extractCompanyFromFundingTitle(title) {
   if (/^(ask hn|tell hn|who is hiring|launch hn)\b/i.test(t)) return '';
 
   const patterns = [
-    /\b(?:raises?|raised|lands|landed|secures?|secured|closes?|closed|nabs?|nabbed|bags?|bagged)\s+(?:an?\s+|over\s+|more\s+than\s+|up\s+to\s+)?\$[\d.,]+\s*(?:billion|million|bn|[bkmt])?\s+for\s+(?:an?\s+)?(?:ai\s+)?startup\s+(.+?)$/i,
+    /\b(?:raises?|raised|lands|landed|secures?|secured|closes?|closed|nabs?|nabbed|bags?|bagged)\s+(?:an?\s+|over\s+|more\s+than\s+|up\s+to\s+)?(?:\$|₹|inr\s*|rs\.?\s*)[\d.,]+\s*(?:billion|million|crore|lakh|bn|mn|cr|[bkmt])?\s+for\s+(?:an?\s+)?(?:ai\s+)?startup\s+(.+?)$/i,
     /\bstartup\s+(.+?)\s+(?:reportedly\s+)?(?:raises?|raised|lands|landed|secures?|secured|closes?|closed|nabs?|nabbed|bags?|bagged)\b/i,
     /(?:startup|company|agency|platform)\s+(.+?)\s+hits\s+unicorn\s+status\b.*\braises?\b/i,
-    /^(.+?)\s+(?:raises?|raised|lands|landed|secures?|secured|closes?|closed|nabs?|nabbed|bags?|bagged)\s+(?:an?\s+|over\s+|more\s+than\s+|up\s+to\s+)?\$[\d.,]+\s*(?:billion|million|bn|[bkmt])?\b/i,
+    /^(.+?)\s+(?:raises?|raised|lands|landed|secures?|secured|closes?|closed|nabs?|nabbed|bags?|bagged)\s+(?:an?\s+|over\s+|more\s+than\s+|up\s+to\s+)?(?:\$|₹|inr\s*|rs\.?\s*)[\d.,]+\s*(?:billion|million|crore|lakh|bn|mn|cr|[bkmt])?\b/i,
     /^(.+?)\s+(?:raises?|raised|lands|landed|secures?|secured|closes?|closed|nabs?|nabbed|bags?|bagged)\s+(?:an?\s+)?(?:\w+\s+){0,4}(?:funding|round|series\s+[a-h]|seed|pre-seed|investment|financing|valuation)\b/i,
-    /^(.+?)\s+(?:announces?|announced)\s+(?:\$[\d.,]+\s*(?:billion|million|bn|[bkmt])?\s+)?(?:\w+\s+){0,4}(?:funding|round|series\s+[a-h]|seed|pre-seed|financing)\b/i,
-    /^(.+?)\s+(?:gets|got|receives?|received)\s+(?:\$[\d.,]+\s*(?:billion|million|bn|[bkmt])?\s+)?(?:in\s+)?(?:funding|investment|financing)\b/i,
+    /^(.+?)\s+(?:announces?|announced)\s+(?:(?:\$|₹|inr\s*|rs\.?\s*)[\d.,]+\s*(?:billion|million|crore|lakh|bn|mn|cr|[bkmt])?\s+)?(?:\w+\s+){0,4}(?:funding|round|series\s+[a-h]|seed|pre-seed|financing)\b/i,
+    /^(.+?)\s+(?:gets|got|receives?|received)\s+(?:(?:\$|₹|inr\s*|rs\.?\s*)[\d.,]+\s*(?:billion|million|crore|lakh|bn|mn|cr|[bkmt])?\s+)?(?:in\s+)?(?:funding|investment|financing)\b/i,
     /^(.+?)\s+(?:hits?|hit|reaches?|reached)\s+(?:a\s+)?\$[\d.,]+(?:\.\d+)?\s*(?:billion|million|bn|[bkmt])?\s+valuation\b/i,
     /^(.+?)\s+valued\s+at\s+\$[\d.,]+(?:\.\d+)?\s*(?:billion|million|bn|[bkmt])?\b/i,
     /^(.+?)\s+emerges? from stealth\b/i,
@@ -922,7 +932,7 @@ async function fetchHnDiscovery({ months = DEFAULT_MONTHS, now = new Date(), dia
 async function collectDiscoveryItems(opts, diagnostics) {
   const requested = new Set(opts.sources || DEFAULT_SOURCES);
   const hits = [];
-  for (const source of ['techcrunch', 'prnewswire', 'guardian', 'siliconangle']) {
+  for (const source of Object.keys(RSS_SOURCES)) {
     if (requested.has(source)) hits.push(...await fetchRssDiscovery(source, diagnostics));
   }
   if (requested.has('hn')) {

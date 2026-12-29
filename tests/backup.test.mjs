@@ -41,6 +41,10 @@ try {
     assert.equal(b.isExcluded(f), true, f);
     assert.equal(b.isExcluded(f, { includeContacts: true }), false, `${f} with --include-contacts`);
   }
+  for (const f of ['data/.naukri-session', 'Data/.NAUKRI-SESSION/state.json', 'data/.naukri-session/state.json.bak']) {
+    assert.equal(b.isExcluded(f), true, f);
+    assert.equal(b.isExcluded(f, { includeContacts: true }), true, f);
+  }
   // Editor swap/autosave files are never copied, even with --include-contacts.
   for (const f of ['data/.contacts.tsv.swp', 'data/.reply-candidates.json.swo', 'data/#contacts.tsv#', 'data/.contacts.tsv.swn', 'data/.#contacts.tsv', 'data/contacts.tsv.swm']) {
     assert.equal(b.isExcluded(f), true, f);

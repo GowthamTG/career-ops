@@ -271,6 +271,8 @@ export function isExcluded(relPath, { includeContacts = false, skipAgentSettings
   // A nested checkout is copied for its files, but its git metadata (remote
   // URLs can embed tokens) and dependency folders are not.
   if (lower.split('/').some((seg) => seg === '.git' || seg === 'node_modules')) return true;
+  // Playwright storage state contains reusable login cookies, even in a contacts backup.
+  if (lower === 'data/.naukri-session' || lower.startsWith('data/.naukri-session/')) return true;
   if (lower === 'data/cache' || lower.startsWith('data/cache/')) return true;
   if (skipAgentSettings && isAgentSetting(lower)) return true;
   // Any .vcf is a vCard export from contacts.mjs, which takes a custom path.

@@ -40,26 +40,32 @@ async function withSession(frame, page, fn) {
   }
 }
 
-for (const exactFails of [false, true]) {
-  test(`CV upload ${exactFails ? "failure never targets another file field" : "uses the tagged resume input"}`, async () => {
+for (const [description, matches, exactFails] of [
+  ["uses the tagged resume input", 1, false],
+  ["failure never targets another file field", 1, true],
+  ["does not wait for a removed tag to reappear", 0, false],
+  ["does not choose between duplicate tags", 2, false],
+]) {
+  test(`CV upload ${description}`, async () => {
     const uploads = [];
     const frame = {
       url: () => "about:blank",
       locator: (selector) => ({
-        count: async () => 0,
-        first: () => ({ setInputFiles: async (file) => {
+        count: async () => selector === '[data-co-field="resume"]' ? matches : 0,
+        setInputFiles: async (file) => {
           if (exactFails && selector === '[data-co-field="resume"]') throw new Error("tagged input replaced");
           uploads.push({ selector, file });
-        } }),
+        },
       }),
       evaluate: async () => ({ mismatches: [], requiredEmpty: [], valErrors: [] }),
     };
     const page = { screenshot: async () => Buffer.from("fixture"), frames: () => [frame] };
     const result = await withSession(frame, page, (id) => fillSession(id, {}, [cover, resume], "/fixture/cv.pdf"));
-    assert.deepEqual(uploads, exactFails ? [] : [{ selector: '[data-co-field="resume"]', file: "/fixture/cv.pdf" }]);
+    const attached = matches === 1 && !exactFails;
+    assert.deepEqual(uploads, attached ? [{ selector: '[data-co-field="resume"]', file: "/fixture/cv.pdf" }] : []);
     assert.equal(result.steps.length, 1);
     assert.equal(result.steps[0].fieldId, "resume");
-    assert.equal(result.steps[0].ok, !exactFails);
+    assert.equal(result.steps[0].ok, attached);
   });
 }
 
@@ -76,8 +82,8 @@ test("CV upload carries the display name and leaves the file on disk as it was",
   const frame = {
     url: () => "about:blank",
     locator: (selector) => ({
-      count: async () => 0,
-      first: () => ({ setInputFiles: async (file) => { uploads.push({ selector, file }); } }),
+      count: async () => selector === '[data-co-field="resume"]' ? 1 : 0,
+      setInputFiles: async (file) => { uploads.push({ selector, file }); },
     }),
     evaluate: async () => ({ mismatches: [], requiredEmpty: [], valErrors: [] }),
   };
@@ -98,8 +104,8 @@ test("CV upload without a display name still sends the path", async () => {
   const frame = {
     url: () => "about:blank",
     locator: (selector) => ({
-      count: async () => 0,
-      first: () => ({ setInputFiles: async (file) => { uploads.push(file); } }),
+      count: async () => selector === '[data-co-field="resume"]' ? 1 : 0,
+      setInputFiles: async (file) => { uploads.push(file); },
     }),
     evaluate: async () => ({ mismatches: [], requiredEmpty: [], valErrors: [] }),
   };
@@ -122,9 +128,6 @@ test("a re-rendered resume field never receives its CV through the cover input",
   }
   t.after(() => browser.close());
   const page = await browser.newPage();
-  // The replaced-input fill below waits this long for a field that is gone, so
-  // keep it under Playwright's 30s, but not so short that a busy runner trips it.
-  page.setDefaultTimeout(5_000);
   await page.setContent('<label for="cover">Cover letter</label><input id="cover" type="file"><label for="resume">Resume</label><input id="resume" type="file">');
   const form = await extractForm(page.mainFrame());
   assert.equal(form.fields.length, 2);

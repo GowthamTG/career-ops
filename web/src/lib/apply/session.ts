@@ -657,11 +657,16 @@ export async function fillSession(
       if (!isResumeField(meta)) continue;
       let ok = false;
       try {
-        await s.frame.locator(`[data-co-field="${cssAttr(meta.id)}"]`).first().setInputFiles(cvFile);
-        ok = true;
-        // The label may now become this name (askedAs).
-        const { asked = [], agentAsked = [] } = SESSIONS.get(s.id) ?? {};
-        for (const q of [...asked, ...agentAsked]) if (q.id === meta.id) q.file = cvUploadName || path.basename(cvPath);
+        // restoreTags may have retired this question. Never wait for a new
+        // control to inherit its tag or guess between duplicate controls.
+        const target = s.frame.locator(`[data-co-field="${cssAttr(meta.id)}"]`);
+        if (await target.count() === 1) {
+          await target.setInputFiles(cvFile);
+          ok = true;
+          // The label may now become this name (askedAs).
+          const { asked = [], agentAsked = [] } = SESSIONS.get(s.id) ?? {};
+          for (const q of [...asked, ...agentAsked]) if (q.id === meta.id) q.file = cvUploadName || path.basename(cvPath);
+        }
       } catch {
         // A replaced/missing resume control does not identify another upload.
         // The first file input may be a cover letter or portfolio: leave it for

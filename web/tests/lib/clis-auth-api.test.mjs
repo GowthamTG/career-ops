@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -174,7 +174,10 @@ test("POST cliId launches claude auth login via spawnDetachedCli, handles Codex 
     createFakeCli(
       binDir,
       "claude",
-      `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(argvLog)}, JSON.stringify(process.argv.slice(2)));\n`,
+      `import { renameSync, writeFileSync } from "node:fs";
+       const log = ${JSON.stringify(argvLog)};
+       writeFileSync(log + ".tmp", JSON.stringify(process.argv.slice(2)));
+       renameSync(log + ".tmp", log);\n`,
     );
     createFakeCli(binDir, "codex", "process.exit(0);\n");
     createFakeCli(binDir, "gemini", "process.exit(0);\n");
@@ -185,15 +188,12 @@ test("POST cliId launches claude auth login via spawnDetachedCli, handles Codex 
     assert.equal(claudeBody.ok, true);
     assert.equal(claudeBody.loginUrl, "https://claude.ai/login");
 
-    // Wait briefly for child process to write argv log after spawn event.
-    for (let i = 0; i < 40; i++) {
-      try {
-        const recorded = JSON.parse(readFileSync(argvLog, "utf8"));
-        assert.deepEqual(recorded, ["auth", "login"]);
-        break;
-      } catch {
-        await new Promise((r) => setTimeout(r, 50));
-      }
+    // The route resolves on spawn. Wait for the detached CLI to publish its
+    // complete log, even when parallel suites delay Node startup.
+    const deadline = performance.now() + 15_000;
+    while (!existsSync(argvLog)) {
+      assert.ok(performance.now() < deadline, "fake claude did not publish its argv within 15s");
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
     assert.deepEqual(JSON.parse(readFileSync(argvLog, "utf8")), ["auth", "login"]);
 

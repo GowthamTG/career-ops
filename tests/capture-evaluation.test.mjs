@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { ROOT } from './helpers.mjs';
+import { ROOT, isolatedBatchStatePath } from './helpers.mjs';
 import { startEvaluation } from '../capture-server.mjs';
 import { CAPTURE_EVAL_CLIS, runMergeTracker } from '../lib/capture-evaluation.mjs';
 import { EVALUATION_GATE_INSTRUCTION } from '../lib/evaluation-gate.mjs';
@@ -17,7 +17,7 @@ import { JD_ARCHIVE_HEADING } from '../lib/jd-archive-section.mjs';
 // The allocator and merge-tracker.mjs honor these overrides ahead of the data
 // root, so an exported one would send this suite's writes, or the developer's
 // pending additions, across. helpers.mjs blanks CAREER_OPS_TRACKER the same way.
-for (const key of ['CAREER_OPS_ADDITIONS', 'CAREER_OPS_REPORTS_DIR', 'CAREER_OPS_BATCH_STATE']) process.env[key] = '';
+for (const key of ['CAREER_OPS_ADDITIONS', 'CAREER_OPS_REPORTS_DIR', 'CAREER_OPS_FOLLOWUPS']) process.env[key] = '';
 
 const sandbox = mkdtempSync(path.join(tmpdir(), 'capture-eval-'));
 test.after(() => rmSync(sandbox, { recursive: true, force: true }));
@@ -30,6 +30,9 @@ const WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash'];
 function scratch() {
   const root = mkdtempSync(path.join(sandbox, 'data-'));
   mkdirSync(path.join(root, 'data'), { recursive: true });
+  // An empty override also reads the checkout's batch history. Give the
+  // allocator and the merge subprocess the same fixture-only state file.
+  process.env.CAREER_OPS_BATCH_STATE = isolatedBatchStatePath(path.join(root, 'batch', 'tracker-additions'));
   return root;
 }
 
@@ -255,6 +258,14 @@ test("a worker's report becomes a report file and a headed tracker addition", as
   assert.equal(tsv[1], `001\t${TODAY}\tAcme\tStaff Platform Engineer\tEvaluated\t4.2/5\t❌\t[001](reports/${outcome.reportFile})\tcapture-server evaluation (claude)\t${URL}`);
   assert.deepEqual(listDir(path.join(root, 'reports')), [outcome.reportFile], 'the reservation sentinel is released');
   assert.match(log(root), /evaluation saved: reports\/001-acme-2026-12-14\.md/);
+});
+
+test('capture respects report numbers held by the fixture batch', async () => {
+  const root = scratch();
+  mkdirSync(path.join(root, 'batch'));
+  writeFileSync(path.join(root, 'batch', 'batch-state.tsv'), 'job\t-\tfailed\t-\t-\t001\n');
+  const { outcome } = await evaluate(root, { stdout: envelope(REPORT) });
+  assert.deepEqual(outcome, { ok: true, reportFile: `002-acme-${TODAY}.md` });
 });
 
 test('the saved addition merges into the tracker', async () => {

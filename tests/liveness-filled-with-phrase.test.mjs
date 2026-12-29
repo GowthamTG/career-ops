@@ -134,17 +134,33 @@ test('a dash that opens a new clause ends the phrase', () => {
   }
 });
 
+// Compare CPU work, excluding time descheduled under the parallel runner.
+// Older Node releases only expose process-wide CPU usage.
+function classifyTime(body) {
+  const cpu = process.threadCpuUsage ?? process.cpuUsage;
+  const start = cpu();
+  classify(body);
+  const { user, system } = cpu(start);
+  return (user + system) / 1000;
+}
+
+// Warm both sizes and interleave samples to limit JIT and GC noise.
+function measureGrowth(time, smallSize, largeSize) {
+  time(smallSize);
+  time(largeSize);
+  const samples = Array.from({ length: 5 }, () => [time(smallSize), time(largeSize)]);
+  const median = (index) => samples.map((pair) => pair[index]).sort((a, b) => a - b)[2];
+  return [Math.max(median(0), 1), median(1)];
+}
+
 test('a token that ends in a long punctuation run is trimmed in linear time', () => {
   // Review on #9738: the suffix regex retried the run from every position inside
   // it, so the work grew with the square of the token.
   const time = (run) => {
     const body = `The role is filled with x${'-'.repeat(run)}x.`;
-    const started = performance.now();
-    classify(body);
-    return performance.now() - started;
+    return classifyTime(body);
   };
-  const small = Math.max(time(4000), 1);
-  const large = time(16000);
+  const [small, large] = measureGrowth(time, 4000, 16000);
   assert.ok(large / small < 10, `punctuation trim scaled superlinearly: ${Math.round(small)} ms for 4000, ${Math.round(large)} ms for 16000`);
 });
 
@@ -152,12 +168,9 @@ test('a page full of descriptions is read in linear time', () => {
   // Review on #9738: every skipped description tokenized the rest of the page.
   const time = (repeats) => {
     const body = 'The role is filled with opportunities, and candidates will learn from mentors. '.repeat(repeats);
-    const started = performance.now();
-    classify(body);
-    return performance.now() - started;
+    return classifyTime(body);
   };
-  const small = Math.max(time(400), 1);
-  const large = time(1600);
+  const [small, large] = measureGrowth(time, 400, 1600);
   // Four times the copy may take four times as long, not sixteen.
   assert.ok(large / small < 10, `phrase scan scaled superlinearly: ${Math.round(small)} ms for 400 descriptions, ${Math.round(large)} ms for 1600`);
 });

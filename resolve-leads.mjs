@@ -37,13 +37,13 @@ import { resolveCompany, isDefinitiveAbsence } from './discover-ats.mjs';
 import { loadProviders, resolveProvider } from './providers/_registry.mjs';
 import { makeHttpCtx } from './providers/_http.mjs';
 import { normalizeCompany } from './tracker-utils.mjs';
-import { getCareerOpsRoot } from './path-resolver.mjs';
+import { getCareerOpsRoot, resolvePipelinePath } from './path-resolver.mjs';
 import { isMainModule } from './lib/is-main-module.mjs';
 import { withPipelineLock } from './pipeline-lock.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url)); // codebase root (scripts, providers)
 const DATA_ROOT = getCareerOpsRoot(); // user-layer root (data/, reports/)
-const PIPELINE_PATH = join(DATA_ROOT, 'data/pipeline.md');
+const PIPELINE_PATH = resolvePipelinePath(DATA_ROOT);
 const CACHE_PATH = join(DATA_ROOT, 'data/.lead-resolver-cache.json');
 const CACHE_TTL_MS = 14 * 24 * 3600 * 1000;
 const DEFAULT_LIMIT = 80;
@@ -52,12 +52,14 @@ const MATCH_THRESHOLD = 0.6;
 const DEFAULT_WEB_LIMIT = 15;
 const WEB_CACHE_MS = CACHE_TTL_MS;
 
-export const LEAD_HOSTS = ['instahyre.com', 'hirist.tech', 'hirist.com', 'cutshort.io'];
+export const LEAD_HOSTS = ['instahyre.com', 'hirist.tech', 'hirist.com', 'cutshort.io', 'relocate.me'];
+// A recruiter with no client identity cannot be resolved to an employer board.
+export const AGENCY_HOSTS = ['enter.careers'];
 // Social "we're hiring" posts (webintel social mode, social-ingest.mjs): the row
 // carries the post permalink when the post had no apply link. The post itself is
 // never fetched; only the employer's own board is.
 export const SOCIAL_LEAD_HOSTS = ['linkedin.com', 'x.com', 'twitter.com'];
-const ALL_LEAD_HOSTS = [...LEAD_HOSTS, ...SOCIAL_LEAD_HOSTS];
+const ALL_LEAD_HOSTS = [...LEAD_HOSTS, ...AGENCY_HOSTS, ...SOCIAL_LEAD_HOSTS];
 // Only ATS families whose provider lists a full board and whose JD the repo can fetch.
 const BOARD_VENDORS = ['gh', 'ashby', 'lever', 'workable', 'smartrecruiters', 'recruitee', 'breezy', 'bamboohr'];
 
@@ -234,7 +236,7 @@ export async function webCandidates(web, name, leadTitle, dryRun) {
   const hits = await web.searchWeb(`${name} ${leadTitle} job opening`, {
     numResults: 5,
     // Greenhouse/Lever/Ashby are excluded too: had the company been on one, resolveCompany would have found it.
-    excludeDomains: [...new Set([...LEAD_HOSTS, ...DENY_HOSTS, ...FREE_ATS_HOSTS, ...AGGREGATOR_HOSTS])],
+    excludeDomains: [...new Set([...LEAD_HOSTS, ...AGENCY_HOSTS, ...DENY_HOSTS, ...FREE_ATS_HOSTS, ...AGGREGATOR_HOSTS])],
     cacheTtlMs: WEB_CACHE_MS,
     cacheOnly: dryRun,
   });
@@ -262,7 +264,9 @@ async function run({ dryRun, limit, useWeb = false, webLimit = DEFAULT_WEB_LIMIT
   const byCompany = new Map();
   for (let i = 0; i < lines.length; i++) {
     const row = parseLeadRow(lines[i]);
-    if (!row || isHandled(lines[i]) || !leadHostOf(row.url)) continue;
+    if (!row || isHandled(lines[i])) continue;
+    const host = leadHostOf(row.url);
+    if (!host || AGENCY_HOSTS.includes(host)) continue;
     if (!row.company || row.company === '?') continue;
     const key = normalizeCompany(row.company);
     if (!byCompany.has(key)) byCompany.set(key, []);

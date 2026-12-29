@@ -55,10 +55,10 @@ import { flagValue, hasFlag, safeIntFlag } from './lib/cli-flags.mjs';
 import { sanitizeMarkdownField } from './scan.mjs';
 import { withPipelineLock } from './pipeline-lock.mjs';
 import { isMainModule } from './lib/is-main-module.mjs';
-import { getCareerOpsRoot, getProfilePath } from './path-resolver.mjs';
+import { getCareerOpsRoot, getProfilePath, resolvePipelinePath } from './path-resolver.mjs';
 
 const DATA_ROOT = getCareerOpsRoot();
-const PIPELINE_PATH = join(DATA_ROOT, 'data', 'pipeline.md');
+const PIPELINE_PATH = resolvePipelinePath(DATA_ROOT);
 const PORTALS_PATH = join(DATA_ROOT, 'portals.yml');
 const PROFILE_PATH = getProfilePath(DATA_ROOT);
 

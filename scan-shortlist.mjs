@@ -27,15 +27,15 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
 import { normalizeCompany } from './tracker-utils.mjs';
-import { getCareerOpsRoot } from './path-resolver.mjs';
+import { getCareerOpsRoot, resolvePipelinePath, resolveTrackerPath } from './path-resolver.mjs';
 import { isMainModule } from './lib/is-main-module.mjs';
-import { parseLeadRow, leadHostOf, SOCIAL_LEAD_HOSTS } from './resolve-leads.mjs';
+import { parseLeadRow, leadHostOf, AGENCY_HOSTS, SOCIAL_LEAD_HOSTS } from './resolve-leads.mjs';
 import { companyTokens, matchCompany, parseConnections } from './linkedin-join.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url)); // codebase root (scripts, providers)
 const DATA_ROOT = getCareerOpsRoot(); // user-layer root (data/, reports/)
-const PIPELINE = join(DATA_ROOT, 'data/pipeline.md');
-const TRACKER = join(DATA_ROOT, 'data/applications.md');
+const PIPELINE = resolvePipelinePath(DATA_ROOT);
+const TRACKER = resolveTrackerPath(DATA_ROOT);
 const BLACKLIST = join(DATA_ROOT, 'data/blacklist.md');
 
 // ── Fit rules (pure, unit-tested) ────────────────────────────────────────────
@@ -177,7 +177,9 @@ export function classify(r, ctx) {
   if (r.posted && ctx.maxAgeDays && ageDays(r.posted, ctx.now) > ctx.maxAgeDays) return null;
   if (IT_SERVICES.test(r.company) || ctx.blacklist.has(key)) return null;
   if (!ctx.includeTouched && (ctx.touched.has(key) || ctx.touched.has(companyStem(r.company)))) return null;
-  if (r.company === '?' || AGENCY.test(r.company)) return 'D';
+  if (r.company === '?' || AGENCY.test(r.company) || AGENCY_HOSTS.includes(r.leadHost)) return 'D';
+  // A portal's sponsorship text does not establish an employer posting abroad.
+  if (r.leadHost && !r.social) return 'B';
   const region = regionOf(r.location, r.reason);
   // Abroad roles are only worth listing when the JD offers sponsorship/relocation;
   // "silent" abroad roles number in the thousands and are counted, not listed.
@@ -234,7 +236,7 @@ const ORDER = ['A', 'S', 'B', 'C', 'F', 'D', 'E'];
 const TITLES = {
   A: 'A. India or remote, on the employer\'s own board (best leads)',
   S: 'S. Hiring posts on LinkedIn/X (post read, no employer posting matched yet: open the post, apply through the link or the poster)',
-  B: 'B. India or remote leads from job portals: verify in the browser first',
+  B: 'B. Unverified leads. Confirm the same role on the employer’s careers page first',
   C: 'C. Abroad, on-site or hybrid (visa sponsorship stated or silent)',
   D: 'D. Recruitment agencies / client unnamed (kept separate, not counted toward a batch)',
   F: 'F. Abroad, JD read, visa sponsorship NOT mentioned (could be a no: ask before investing time)',
@@ -339,7 +341,9 @@ export function buildDigest(lines, ctx, date) {
 
 function step(label, cmd, args) {
   console.log(`\n▶ ${label}`);
-  const res = spawnSync('nice', ['-n', '10', cmd, ...args], { cwd: ROOT, stdio: 'inherit' });
+  // Preserve a relative inbox override when children switch working directories.
+  const env = process.env.CAREER_OPS_PIPELINE?.trim() ? { ...process.env, CAREER_OPS_PIPELINE: PIPELINE } : process.env;
+  const res = spawnSync('nice', ['-n', '10', cmd, ...args], { cwd: ROOT, stdio: 'inherit', env });
   if (res.status !== 0) console.log(`  (step exited ${res.status}; continuing)`);
 }
 

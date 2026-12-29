@@ -20,6 +20,19 @@ const TRUSTED_HOST = 'relocate.me';
 const DEFAULT_MAX_PAGES = 8;
 const HARD_CAP = 40;
 
+/** @param {string} href */
+function jobUrl(href) {
+  try {
+    const u = new URL(href, BASE);
+    if (u.protocol !== 'https:' || u.hostname !== TRUSTED_HOST) return '';
+    // The newsletter promo mimics a job card.
+    if (u.pathname.includes('/the-global-move/')) return '';
+    return /^\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+-\d+$/i.test(u.pathname) ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
 /** @param {string} s */
 function clean(s) {
   return s
@@ -53,18 +66,9 @@ export function parseRelocatePage(html) {
       const before = html.slice(Math.max(0, idx - 2500), idx);
       const ps = [...before.matchAll(/<p>([^<]{1,80})<\/p>/g)];
       const company = ps.length ? clean(ps[ps.length - 1][1]) : '';
-      let url = '';
-      try {
-        const u = new URL(href[1], BASE);
-        if (u.protocol === 'https:' && u.hostname === TRUSTED_HOST) url = u.href;
-      } catch {
-        url = '';
-      }
+      const url = jobUrl(href[1]);
       const t = clean(title[1]);
-      // real postings look like /{country}/{city}/{company}/{slug}-{id}; skip sponsored ad cards
-      const realShape = url && /^\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+-\d+$/i.test(new URL(url).pathname);
-      const isAd = url.includes('/the-global-move/'); // paid newsletter promo posing as a job card
-      if (realShape && !isAd && t) out.push({ title: t, url, company, location });
+      if (url && t) out.push({ title: t, url, company, location });
     }
     idx = next;
   }
@@ -77,13 +81,22 @@ export default {
 
   async fetch(entry, ctx) {
     const requested = Number(entry?.max_pages);
-    const maxPages = Number.isFinite(requested) && requested > 0 ? Math.min(requested, HARD_CAP) : DEFAULT_MAX_PAGES;
+    const configured = Number.isInteger(requested) && requested > 0 ? requested : DEFAULT_MAX_PAGES;
+    const probeLimit = Number(ctx.maxPages);
+    const maxPages = Math.min(configured, HARD_CAP, probeLimit > 0 ? probeLimit : HARD_CAP);
     /** @type {Map<string, any>} */
     const seen = new Map();
     for (let page = 1; page <= maxPages; page++) {
       const url = `${BASE}/international-jobs${page > 1 ? `?page=${page}` : ''}`;
       const html = await ctx.fetchText(url, { redirect: 'error', headers: { 'User-Agent': BROWSER_LIKE_USER_AGENT } });
+      if (!html.trim()) throw new Error('relocateme: empty response from listing page');
       const jobs = parseRelocatePage(html);
+      if (!jobs.length) {
+        // A genuine empty board has no job links. Detect markup changes independently of the card class.
+        for (const link of html.matchAll(/<a\b[^>]*?\shref\s*=\s*["']([^"']+)["']/gi)) {
+          if (jobUrl(link[1])) throw new Error('relocateme: job links present but no cards parsed');
+        }
+      }
       let added = 0;
       for (const j of jobs) {
         if (!seen.has(j.url)) {

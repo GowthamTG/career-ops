@@ -18,9 +18,11 @@ import path from 'path';
 import { existsSync, readFileSync } from 'fs';
 import { getCareerOpsRoot } from './path-resolver.mjs';
 import { isMainModule } from './lib/is-main-module.mjs';
-import { loadWebIntel } from './plugins.local/webintel/_load.mjs';
-import { createBudget, monthKey, parseLedger } from './plugins.local/webintel/_budget.mjs';
-import { createCache, TTL } from './plugins.local/webintel/_cache.mjs';
+
+async function loadWebIntel(options) {
+  const plugin = await import('./plugins.local/webintel/_load.mjs');
+  return plugin.loadWebIntel(options);
+}
 
 const DATA_DIR = path.join(getCareerOpsRoot(), 'data');
 const FREE = { exaUsd: 10, firecrawlCredits: 1000 };
@@ -39,6 +41,7 @@ function flag(args, name) {
 }
 
 async function usage() {
+  const { createBudget, monthKey, parseLedger } = await import('./plugins.local/webintel/_budget.mjs');
   const ledgerPath = path.join(DATA_DIR, 'webintel-usage.tsv');
   const rows = existsSync(ledgerPath) ? parseLedger(readFileSync(ledgerPath, 'utf8')) : [];
   const month = monthKey(Date.now());
@@ -137,7 +140,8 @@ async function smoke() {
   return ok ? 0 : 1;
 }
 
-function gc() {
+async function gc() {
+  const { createCache, TTL } = await import('./plugins.local/webintel/_cache.mjs');
   const cache = createCache({ dir: path.join(DATA_DIR, '.webintel-cache') });
   const removed = cache.gc(TTL);
   console.log(`webintel gc: removed ${removed} expired cache entr${removed === 1 ? 'y' : 'ies'}.`);
@@ -146,6 +150,11 @@ function gc() {
 
 async function main(argv) {
   const [cmd, ...rest] = argv;
+  if (['usage', 'fetch', 'search', 'smoke', 'gc'].includes(cmd)
+      && !existsSync(new URL('./plugins.local/webintel/manifest.json', import.meta.url))) {
+    console.error('Install the optional webintel plugin in plugins.local/webintel before running this command.');
+    return 1;
+  }
   switch (cmd) {
     case 'usage': return usage();
     case 'fetch': return fetchCmd(rest[0]);

@@ -41,8 +41,12 @@ import { getCareerOpsRoot } from './path-resolver.mjs';
 import { isMainModule } from './lib/is-main-module.mjs';
 import { localToday } from './lib/local-today.mjs';
 import { normalizeCompany } from './tracker-utils.mjs';
-import { parsePost } from './plugins.local/webintel/_postparse.mjs';
-import { isSocialPostUrl, writePost } from './plugins.local/webintel/_postcache.mjs';
+
+// The optional plugin is gitignored. Keep help, search URLs and file parsing
+// available in a fresh clone. A partial install should still fail loudly.
+const installed = existsSync(new URL('./plugins.local/webintel/', import.meta.url));
+const parser = installed ? await import('./plugins.local/webintel/_postparse.mjs') : null;
+const cache = installed ? await import('./plugins.local/webintel/_postcache.mjs') : null;
 
 const DATA_ROOT = getCareerOpsRoot();
 const SOURCE = 'social-assisted';
@@ -96,12 +100,13 @@ export function assistedQueries(portals) {
  * @param {{ seenUrl: (u: string) => boolean, seenRole: (company: string, title: string) => boolean, blacklisted: (company: string) => boolean }} filters
  */
 export function postsToJobs(posts, network, filters) {
+  if (!parser || !cache) throw new Error('Social post ingestion requires plugins.local/webintel.');
   const stats = { posts: posts.length, noUrl: 0, added: 0, duplicate: 0, blacklisted: 0 };
   const jobs = [];
   for (const p of posts) {
-    if (!/^https:\/\//i.test(p.url) || !isSocialPostUrl(p.url)) { stats.noUrl++; continue; }
+    if (!/^https:\/\//i.test(p.url) || !cache.isSocialPostUrl(p.url)) { stats.noUrl++; continue; }
     const firstLine = p.body.split('\n').find((l) => l.trim()) || '';
-    const parsed = parsePost({ url: p.url, title: firstLine, text: p.body, author: p.author, headline: p.headline, publishedAt: p.date || null, network });
+    const parsed = parser.parsePost({ url: p.url, title: firstLine, text: p.body, author: p.author, headline: p.headline, publishedAt: p.date || null, network });
     stats[parsed.kind] = (stats[parsed.kind] || 0) + 1;
     for (const j of parsed.jobs) {
       if (filters.blacklisted(j.company)) { stats.blacklisted++; continue; }
@@ -143,7 +148,7 @@ async function ingest({ network, file, dryRun }) {
   }
   const dataDir = join(DATA_ROOT, 'data');
   for (const j of jobs) {
-    if (isSocialPostUrl(j.url)) writePost(dataDir, j.url, { text: j.description, network, source: SOURCE, author: j._author });
+    if (cache.isSocialPostUrl(j.url)) cache.writePost(dataDir, j.url, { text: j.description, network, source: SOURCE, author: j._author });
   }
   const offers = jobs.map(({ _author, ...j }) => j);
   await scan.appendToPipeline(offers);
@@ -180,16 +185,20 @@ Author: Seeker
   const posts = parsePostFile(file);
   check('three blocks', posts.length === 3);
   check('headers parsed', posts[0].headline === 'Talent Acquisition at Acme Analytics' && posts[0].url.endsWith(':1'));
-  const none = { seenUrl: () => false, seenRole: () => false, blacklisted: () => false };
-  const r = postsToJobs(posts, 'linkedin', none);
-  check('one job from the hiring post', r.jobs.length === 1);
-  check('vacancy link wins over permalink', r.jobs[0]?.url.startsWith('https://jobs.ashbyhq.com/acme/'));
-  check('employer from headline', r.jobs[0]?.company === 'Acme Analytics');
-  check('location read', /Bengaluru/.test(r.jobs[0]?.location || ''));
-  check('block without URL skipped', r.stats.noUrl === 1);
-  check('seeker dropped', r.stats.seeker === 1);
-  check('blacklist applied', postsToJobs(posts, 'linkedin', { ...none, blacklisted: () => true }).jobs.length === 0);
-  check('dedup applied', postsToJobs(posts, 'linkedin', { ...none, seenRole: () => true }).stats.duplicate === 1);
+  if (installed) {
+    const none = { seenUrl: () => false, seenRole: () => false, blacklisted: () => false };
+    const r = postsToJobs(posts, 'linkedin', none);
+    check('one job from the hiring post', r.jobs.length === 1);
+    check('vacancy link wins over permalink', r.jobs[0]?.url.startsWith('https://jobs.ashbyhq.com/acme/'));
+    check('employer from headline', r.jobs[0]?.company === 'Acme Analytics');
+    check('location read', /Bengaluru/.test(r.jobs[0]?.location || ''));
+    check('block without URL skipped', r.stats.noUrl === 1);
+    check('seeker dropped', r.stats.seeker === 1);
+    check('blacklist applied', postsToJobs(posts, 'linkedin', { ...none, blacklisted: () => true }).jobs.length === 0);
+    check('dedup applied', postsToJobs(posts, 'linkedin', { ...none, seenRole: () => true }).stats.duplicate === 1);
+  } else {
+    console.log('  Webintel absent. Skipping plugin integration checks.');
+  }
   check('linkedin search url', searchUrl('linkedin', 'hiring react').includes('keywords=hiring%20react'));
   check('x search url is live', searchUrl('x', 'hiring react').endsWith('&f=live'));
   check('assisted queries prefer assisted_query', assistedQueries({ job_boards: [{ mode: 'social', query: 'long q', assisted_query: 'short q' }, { mode: 'other', query: 'no' }] })[0] === 'short q');
@@ -233,4 +242,3 @@ if (isMainModule(import.meta.url)) {
     process.exit(1);
   });
 }
-
